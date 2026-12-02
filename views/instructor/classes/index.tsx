@@ -13,7 +13,7 @@ import {
   Check,
   ClipboardList,
 } from "lucide-react";
-import { getClasses, ClassSession, ClassStatus } from "@/services/classes";
+import { getClasses, ClassSession, ClassStatus, usesTwoWayRoom } from "@/services/classes";
 import InstructorLayout from "../InstructorLayout";
 import CreateGroupClassModal from "./components/CreateGroupClassModal";
 import { toast } from "sonner";
@@ -150,7 +150,20 @@ const InstructorClasses: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {canGoLive ? (
+                  {canGoLive && usesTwoWayRoom(cls) ? (
+                    <Link
+                      href={`/classes/${cls._id}/room`}
+                      className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
+                      style={{
+                        background: isOngoing
+                          ? "linear-gradient(135deg, #ef4444, #f97316)"
+                          : "linear-gradient(135deg, oklch(0.45 0.22 300), oklch(0.7 0.15 210))",
+                      }}
+                    >
+                      <Video size={15} />
+                      {isOngoing ? "Back to Class Room" : "Start Class"}
+                    </Link>
+                  ) : canGoLive ? (
                     <Link
                       href={`/instructor/classes/${cls._id}/live`}
                       className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"

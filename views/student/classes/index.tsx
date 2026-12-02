@@ -6,6 +6,7 @@ import {
   leaveClass,
   ClassSession,
   ClassStatus,
+  usesTwoWayRoom,
 } from "@/services/classes";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -241,10 +242,15 @@ function ClassCard({
           </div>
         )}
 
-        {/* Live class room (Vimeo broadcast + Q&A) */}
+        {/* Class room: face to face for 1-to-1 and small groups, the
+            broadcast + Q&A for big groups. */}
         {isUpcoming && (
           <Link
-            href={`/student/classes/${cls._id}/live`}
+            href={
+              usesTwoWayRoom(cls)
+                ? `/classes/${cls._id}/room`
+                : `/student/classes/${cls._id}/live`
+            }
             id={`join-class-${cls._id}`}
             className="mt-4 flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:scale-[1.02] active:scale-95"
             style={{
@@ -255,7 +261,7 @@ function ClassCard({
             }}
           >
             <Video size={15} />
-            {cls.status === ClassStatus.ONGOING ? "Join Live Class" : "Enter Class Room"}
+            {cls.status === ClassStatus.ONGOING ? "Join Class Now" : "Enter Class Room"}
           </Link>
         )}
 

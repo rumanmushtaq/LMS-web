@@ -274,3 +274,36 @@ export const removeStudentFromClass = async (id: string, studentId: string) => {
   const response = await api.delete(`/api/v1/classes/${id}/students/${studentId}`);
   return response.data;
 };
+
+// ─── Two-way class room (video browser to browser) ──────────────────────────
+
+export type RoomRole = 'tutor' | 'student';
+
+export interface ClassRoomInfo {
+  classId: string;
+  title: string;
+  status: ClassStatus;
+  startTime: string;
+  endTime: string;
+  /** The room shuts this long after the scheduled end. */
+  closesAt: string;
+  role: RoomRole;
+  tutor: { id: string; name: string };
+  students: { id: string; name: string }[];
+  maxParticipants: number;
+  iceServers: RTCIceServer[];
+}
+
+/** Tutor or enrolled student: room details and the STUN/TURN servers. */
+export const getClassRoom = async (id: string): Promise<ClassRoomInfo> => {
+  const response = await api.get(`/api/v1/classes/${id}/room`);
+  return response.data?.data ?? response.data;
+};
+
+/**
+ * Which room a class opens in. A 1-to-1 class and a small group meet face to
+ * face; a big group still uses the one-way broadcast, because a browser
+ * cannot send its camera to dozens of people at once.
+ */
+export const usesTwoWayRoom = (cls: Pick<ClassSession, 'visibility' | 'maxStudents'>) =>
+  cls.visibility !== 'group' || (cls.maxStudents ?? 0) <= 4;
