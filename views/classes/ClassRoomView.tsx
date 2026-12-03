@@ -18,7 +18,8 @@ import {
   Video,
   VideoOff,
 } from "lucide-react";
-import { getClassRoom, ClassRoomInfo } from "@/services/classes";
+import { getClassRoom, ClassRoomInfo, broadcastPathFor } from "@/services/classes";
+import HostedRoom from "./HostedRoom";
 import { useAuthStore } from "@/store/auth";
 import { useClassRoom, RoomPeer } from "@/hooks/useClassRoom";
 import { cn } from "@/lib/utils";
@@ -223,7 +224,30 @@ export default function ClassRoomView({ classId }: { classId: string }) {
     );
   }
 
-  return <Room info={room.data!} />;
+  return <RoomForService info={room.data!} />;
+}
+
+/**
+ * The backend picks the video service per class: browser to browser for
+ * small classes, a hosted service when that is not possible, and the
+ * broadcast for classes no two-way service can take.
+ */
+function RoomForService({ info }: { info: ClassRoomInfo }) {
+  const router = useRouter();
+  const provider = info.video?.provider ?? "p2p";
+  useEffect(() => {
+    if (provider === "broadcast") router.replace(broadcastPathFor(info.classId, info.role));
+  }, [provider, info.classId, info.role, router]);
+
+  if (provider === "broadcast") {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary/50" />
+      </div>
+    );
+  }
+  if (provider !== "p2p") return <HostedRoom info={info} />;
+  return <Room info={info} />;
 }
 
 function Room({ info }: { info: ClassRoomInfo }) {

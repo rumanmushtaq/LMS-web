@@ -292,7 +292,54 @@ export interface ClassRoomInfo {
   students: { id: string; name: string }[];
   maxParticipants: number;
   iceServers: RTCIceServer[];
+  /** Which video service the class runs on, and how to join it. */
+  video?: VideoJoin;
 }
+
+/**
+ * The backend picks one video service per class and moves to the next one
+ * before any free monthly limit is reached. `broadcast` means the class is
+ * too big for a two-way room and uses the one-way broadcast + Q&A.
+ */
+export type VideoJoin =
+  | { provider: 'p2p' }
+  | { provider: 'livekit_cloud' | 'livekit_self'; url: string; token: string }
+  | {
+      provider: 'stream';
+      apiKey: string;
+      token: string;
+      callType: string;
+      callId: string;
+      user: { id: string; name: string };
+    }
+  | { provider: 'hms'; authToken: string }
+  | { provider: 'agora'; appId: string; channel: string; uid: string; token: string }
+  | { provider: 'daily'; url: string; token: string }
+  | { provider: 'meet'; url: string }
+  | { provider: 'broadcast' };
+
+export type VideoProvider = VideoJoin['provider'];
+
+/** Once a minute from a hosted room: attendance + the service's minute count. */
+export const pingClassRoom = async (id: string): Promise<{ provider: VideoProvider | null }> => {
+  const response = await api.post(`/api/v1/classes/${id}/room/presence`);
+  return response.data?.data ?? response.data;
+};
+
+export const leaveClassRoom = async (id: string) => {
+  await api.post(`/api/v1/classes/${id}/room/leave`);
+};
+
+/** Tutor: end the class for everyone (hosted rooms). */
+export const endClassRoom = async (id: string) => {
+  await api.post(`/api/v1/classes/${id}/room/end`);
+};
+
+/** Tutor: the video is not working, move the class to the next service. */
+export const switchClassVideo = async (id: string): Promise<{ provider: VideoProvider }> => {
+  const response = await api.post(`/api/v1/classes/${id}/room/switch`);
+  return response.data?.data ?? response.data;
+};
 
 /** Tutor or enrolled student: room details and the STUN/TURN servers. */
 export const getClassRoom = async (id: string): Promise<ClassRoomInfo> => {
@@ -301,9 +348,14 @@ export const getClassRoom = async (id: string): Promise<ClassRoomInfo> => {
 };
 
 /**
- * Which room a class opens in. A 1-to-1 class and a small group meet face to
- * face; a big group still uses the one-way broadcast, because a browser
- * cannot send its camera to dozens of people at once.
+ * Which room a class opens in. A 1-to-1 class and groups of up to 15 meet
+ * face to face (the backend picks the video service); bigger groups use the
+ * one-way broadcast + Q&A. The room page also redirects to the broadcast if
+ * no video service can take the class.
  */
 export const usesTwoWayRoom = (cls: Pick<ClassSession, 'visibility' | 'maxStudents'>) =>
-  cls.visibility !== 'group' || (cls.maxStudents ?? 0) <= 4;
+  cls.visibility !== 'group' || (cls.maxStudents ?? 0) <= 15;
+
+/** Where the one-way broadcast lives, for each role. */
+export const broadcastPathFor = (classId: string, role: RoomRole) =>
+  role === 'tutor' ? `/instructor/classes/${classId}/live` : `/student/classes/${classId}/live`;
