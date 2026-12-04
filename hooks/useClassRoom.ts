@@ -37,6 +37,11 @@ export type RoomStatus =
 interface PeerEntry extends RoomPeer {
   pc: RTCPeerConnection;
   polite: boolean;
+  /**
+   * May send offers. Only the person who just joined starts a connection;
+   * the other side waits for that first offer and may offer only after it.
+   */
+  mayOffer: boolean;
   makingOffer: boolean;
   ignoreOffer: boolean;
 }
@@ -60,10 +65,12 @@ interface UseClassRoomArgs {
  * to every other person's browser (WebRTC). The server only passes the small
  * connection messages between them.
  *
- * Each pair uses the "perfect negotiation" pattern: either side may start or
- * change the connection at any time, and when both start at once the
- * "polite" side gives way. That is what makes joining, rejoining and turning
- * screen share on and off work without a fixed caller/callee.
+ * The person who joins sends the first offer to everyone already inside;
+ * they wait for it. After that, each pair uses the "perfect negotiation"
+ * pattern: either side may change the connection (a camera added later),
+ * and when both do at once the "polite" side gives way. Letting both sides
+ * open with an offer at once is not safe: when the joiner is the polite
+ * side, Chrome rolls back its offer and the connection never starts.
  *
  * The room owns its own socket rather than sharing the chat one: the chat
  * socket is replaced whenever the access token refreshes (every 15 minutes),
@@ -117,7 +124,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
   }, [publish]);
 
   const createPeer = useCallback(
-    (info: RoomPeerInfo): PeerEntry => {
+    (info: RoomPeerInfo, { initiator }: { initiator: boolean }): PeerEntry => {
       const existing = peersRef.current.get(info.socketId);
       if (existing) return existing;
 
@@ -131,6 +138,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
         // Both sides compute this from the same two ids, so exactly one of
         // them is polite.
         polite: (selfIdRef.current ?? "") > info.socketId,
+        mayOffer: initiator,
         makingOffer: false,
         ignoreOffer: false,
       };
@@ -150,6 +158,9 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
       else pc.addTransceiver("video", { direction: "recvonly" });
 
       pc.onnegotiationneeded = async () => {
+        // Not ours to start; the browser asks again once the first offer
+        // has been answered, if anything is still left to negotiate.
+        if (!entry.mayOffer) return;
         try {
           entry.makingOffer = true;
           await pc.setLocalDescription();
@@ -185,7 +196,10 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
     async ({ from, data }: { from: string; data: Signal }) => {
       const entry =
         peersRef.current.get(from) ??
-        createPeer({ socketId: from, userId: "", name: "Participant", role: "student" });
+        createPeer(
+          { socketId: from, userId: "", name: "Participant", role: "student" },
+          { initiator: false },
+        );
       const { pc } = entry;
       try {
         if (data.description) {
@@ -197,6 +211,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
           if (entry.ignoreOffer) return;
 
           await pc.setRemoteDescription(description);
+          entry.mayOffer = true;
           if (description.type === "offer") {
             await pc.setLocalDescription();
             socketRef.current?.emit("classRoom:signal", {
@@ -260,7 +275,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
           selfIdRef.current = ack.selfId;
           // A reconnect gets a new id, so connections from before are dead.
           closeAll();
-          ack.peers.forEach((p) => createPeer(p));
+          ack.peers.forEach((p) => createPeer(p, { initiator: true }));
           announceMedia(mediaRef.current);
           setStatus("joined");
         },
@@ -285,7 +300,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
     });
     socket.on("classRoom:peer-joined", (info: RoomPeerInfo) => {
       closePeer(info.socketId);
-      createPeer(info);
+      createPeer(info, { initiator: false });
       announceMedia(mediaRef.current);
     });
     socket.on("classRoom:peer-left", ({ socketId }: { socketId: string }) => closePeer(socketId));
