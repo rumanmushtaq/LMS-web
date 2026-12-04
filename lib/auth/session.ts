@@ -61,13 +61,29 @@ export type RefreshResult =
   | { status: "expired" }
   | { status: "unavailable" };
 
+let inFlight: Promise<RefreshResult> | null = null;
+
 /**
  * Exchanges the refresh token for a new pair.
  *
+ * Single-flight: every caller that asks while a refresh is running shares it.
+ * Several parts of a page notice an expired token at once — the API client,
+ * the chat socket, the class room socket — and a refresh token is single-use.
+ * A second request with the same token is read by the server as a stolen
+ * token being replayed, and it revokes every session of the user.
+ */
+export function refreshSession(): Promise<RefreshResult> {
+  inFlight ??= exchangeRefreshToken().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+/**
  * Deliberately uses a bare axios instance: routing this through the shared
  * client would send it back into the 401 interceptor that called us.
  */
-export async function refreshSession(): Promise<RefreshResult> {
+async function exchangeRefreshToken(): Promise<RefreshResult> {
   const refreshToken = getRefreshToken() ?? useAuthStore.getState().refreshToken;
   if (!refreshToken) return { status: "expired" };
 
