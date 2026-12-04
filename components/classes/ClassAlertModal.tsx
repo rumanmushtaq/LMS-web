@@ -29,6 +29,9 @@ const ALERT_KINDS: ClassAlertKind[] = ["class_starting", "class_live"];
 
 const DISMISSED_KEY = "lms-dismissed-class-alerts";
 
+/** The two-way class room page, `/classes/<id>/room`. */
+const CLASS_ROOM_PATH = /^\/classes\/[^/]+\/room\/?$/;
+
 /**
  * Identity of an alert for dismissal purposes: the class and which of the two
  * alerts it is. Kind is part of the key on purpose — dismissing "starting soon"
@@ -90,6 +93,9 @@ export default function ClassAlertModal() {
 
   const alert = React.useMemo(() => {
     if (!isAuthenticated) return null;
+    // Never interrupt a class room: the dialog would open under the full-screen
+    // call, invisible, yet still block every click on its controls.
+    if (CLASS_ROOM_PATH.test(pathname)) return null;
 
     return (
       notifications.find((n) => {
