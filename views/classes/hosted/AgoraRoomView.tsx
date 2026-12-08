@@ -36,7 +36,10 @@ export default function AgoraRoomView({ join, name, onLeft, onConnected, onFaile
     (async () => {
       try {
         await c.join(join.appId, join.channel, join.token, join.uid);
-        const [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks().catch(async () => [
+        // 720p like the other services; Agora's own default is only 480p.
+        const [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks(undefined, {
+          encoderConfig: "720p_1",
+        }).catch(async () => [
           await AgoraRTC.createMicrophoneAudioTrack(),
           undefined,
         ] as const);
