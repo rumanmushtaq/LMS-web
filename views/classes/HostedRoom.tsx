@@ -56,6 +56,7 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
   const [join] = useState(info.video as Exclude<VideoJoin, { provider: "p2p" | "broadcast" }>);
   const [phase, setPhase] = useState<Phase>("in");
   const [problem, setProblem] = useState<string | null>(null);
+  const [deviceProblem, setDeviceProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "end" | "switch">(null);
   const isTutor = info.role === "tutor";
   const switched = useRef(false);
@@ -189,9 +190,12 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
           {!isTutor && " — try Rejoin, or ask your tutor to switch the video service."}
         </p>
       )}
+      {deviceProblem && (
+        <p className="mx-4 mb-2 rounded-lg bg-amber-500/15 px-3 py-2 text-sm text-amber-100">{deviceProblem}</p>
+      )}
       <div className="min-h-0 flex-1">
         {Call ? (
-          <Call join={join} name={isTutor ? info.tutor.name : "You"} isTutor={isTutor} onLeft={leave} onConnected={onConnected} onFailed={onFailed} />
+          <Call join={join} name={isTutor ? info.tutor.name : "You"} isTutor={isTutor} onLeft={leave} onConnected={onConnected} onFailed={onFailed} onDeviceProblem={setDeviceProblem} />
         ) : (
           <p className="p-6 text-center text-white/70">This video service is not supported yet.</p>
         )}

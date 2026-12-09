@@ -12,6 +12,11 @@ export interface HostedRoomProps<P extends VideoJoin["provider"]> {
   onConnected: () => void;
   /** Report that the service could not connect, or dropped. */
   onFailed: (message: string) => void;
+  /**
+   * The person's camera or microphone could not start (blocked, missing or
+   * in use by another app). The service itself works, so the class stays on it.
+   */
+  onDeviceProblem: (message: string) => void;
 }
 
 /** The message from an SDK or API error, or `fallback`. */
