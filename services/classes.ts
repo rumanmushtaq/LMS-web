@@ -29,6 +29,8 @@ export interface ClassSession {
   endTime: string;
   status: ClassStatus;
   declineReason?: string;
+  /** Set once something was drawn on the class whiteboard. */
+  boardSavedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -359,3 +361,34 @@ export const usesTwoWayRoom = (cls: Pick<ClassSession, 'visibility' | 'maxStuden
 /** Where the one-way broadcast lives, for each role. */
 export const broadcastPathFor = (classId: string, role: RoomRole) =>
   role === 'tutor' ? `/instructor/classes/${classId}/live` : `/student/classes/${classId}/live`;
+
+// ─── Whiteboard ──────────────────────────────────────────────────────────────
+
+/**
+ * One shape on the class whiteboard (an Excalidraw element). Only the
+ * fields the sync merges on are typed; the rest travels untouched.
+ */
+export interface BoardElement {
+  id: string;
+  type: string;
+  version: number;
+  versionNonce?: number;
+  isDeleted?: boolean;
+  [key: string]: unknown;
+}
+
+export interface ClassBoard {
+  classId: string;
+  title: string;
+  elements: BoardElement[];
+  updatedAt: string | null;
+}
+
+/** The saved whiteboard, read-only: the class's tutor and students, also after the class. */
+export const getClassBoard = async (id: string): Promise<ClassBoard> => {
+  const response = await api.get(`/api/v1/classes/${id}/board`);
+  return response.data?.data ?? response.data;
+};
+
+/** Where a class's saved whiteboard opens. */
+export const boardPathFor = (classId: string) => `/classes/${classId}/board`;

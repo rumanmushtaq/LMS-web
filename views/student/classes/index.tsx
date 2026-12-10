@@ -7,6 +7,7 @@ import {
   ClassSession,
   ClassStatus,
   usesTwoWayRoom,
+  boardPathFor,
 } from "@/services/classes";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,6 +25,7 @@ import {
   Home,
   ChevronRight,
   LogOut,
+  PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -262,6 +264,17 @@ function ClassCard({
           >
             <Video size={15} />
             {cls.status === ClassStatus.ONGOING ? "Join Class Now" : "Enter Class Room"}
+          </Link>
+        )}
+
+        {/* The class whiteboard, once something was drawn on it */}
+        {cls.boardSavedAt && (
+          <Link
+            href={boardPathFor(cls._id)}
+            className="mt-2 flex items-center justify-center gap-2 w-full py-2 rounded-xl text-xs font-medium text-primary border border-primary/30 hover:bg-primary/5 transition-colors"
+          >
+            <PenLine size={13} />
+            Open class board
           </Link>
         )}
 

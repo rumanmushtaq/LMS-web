@@ -22,6 +22,8 @@ import { getClassRoom, ClassRoomInfo, broadcastPathFor } from "@/services/classe
 import HostedRoom from "./HostedRoom";
 import { useAuthStore } from "@/store/auth";
 import { useClassRoom, RoomPeer } from "@/hooks/useClassRoom";
+import { useClassBoard } from "@/hooks/useClassBoard";
+import { BoardStage, BoardToggle, LiveBoardPanel } from "./board/LiveBoardPanel";
 import { cn } from "@/lib/utils";
 
 /** Each API call keeps the login alive; a class is longer than the idle limit. */
@@ -258,6 +260,12 @@ function Room({ info }: { info: ClassRoomInfo }) {
   const streamRef = useRef<MediaStream | null>(null);
 
   const room = useClassRoom({ classId: info.classId, iceServers: info.iceServers, localStream: stream });
+  const [boardOpen, setBoardOpen] = useState(false);
+  const board = useClassBoard({
+    classId: info.classId,
+    open: boardOpen,
+    enabled: room.status === "joined",
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -445,36 +453,54 @@ function Room({ info }: { info: ClassRoomInfo }) {
         </span>
       </div>
 
-      <div
-        className={cn(
-          "grid min-h-0 flex-1 gap-3 px-3",
-          peers.length <= 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2",
-        )}
-      >
-        {peers.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-neutral-900 text-center text-white/70">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <p>Waiting for {others} to join…</p>
+      <BoardStage
+        open={boardOpen}
+        className="px-3"
+        board={<LiveBoardPanel board={board} onClose={() => setBoardOpen(false)} />}
+        video={
+          <div
+            className={cn(
+              "grid min-h-0 flex-1 gap-3",
+              boardOpen
+                ? // A strip of small tiles over the board on a phone, a column beside it wider up.
+                  "auto-cols-[minmax(9rem,1fr)] grid-flow-col overflow-x-auto md:auto-cols-auto md:grid-flow-row md:grid-cols-1 md:overflow-y-auto"
+                : peers.length <= 1
+                  ? "grid-cols-1"
+                  : "grid-cols-1 sm:grid-cols-2",
+            )}
+          >
+            {peers.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-neutral-900 text-center text-white/70">
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <p>Waiting for {others} to join…</p>
+              </div>
+            ) : (
+              peers.map((p) => (
+                <VideoTile
+                  key={p.info.socketId}
+                  stream={p.stream}
+                  name={p.info.name}
+                  label={p.media.screen ? "Sharing screen" : p.info.role === "tutor" ? "Tutor" : undefined}
+                  showVideo={Boolean(p.stream) && (p.media.video || p.media.screen)}
+                  contain={p.media.screen}
+                  micOff={!p.media.audio}
+                  status={connectionLabel(p)}
+                  className={boardOpen ? "min-h-0 md:min-h-[140px]" : "min-h-[180px]"}
+                />
+              ))
+            )}
           </div>
-        ) : (
-          peers.map((p) => (
-            <VideoTile
-              key={p.info.socketId}
-              stream={p.stream}
-              name={p.info.name}
-              label={p.media.screen ? "Sharing screen" : p.info.role === "tutor" ? "Tutor" : undefined}
-              showVideo={Boolean(p.stream) && (p.media.video || p.media.screen)}
-              contain={p.media.screen}
-              micOff={!p.media.audio}
-              status={connectionLabel(p)}
-              className="min-h-[180px]"
-            />
-          ))
-        )}
-      </div>
+        }
+      />
 
       {/* Self view, picture-in-picture */}
-      <div className="pointer-events-none absolute bottom-24 right-4 z-10 w-32 sm:w-48">
+      <div
+        className={cn(
+          "pointer-events-none absolute bottom-24 z-10 w-32 sm:w-48",
+          // With the board open it moves off the drawing: over the video column, and not on a phone.
+          boardOpen ? "left-4 hidden md:block" : "right-4",
+        )}
+      >
         <VideoTile
           stream={stream}
           name="You"
@@ -487,7 +513,7 @@ function Room({ info }: { info: ClassRoomInfo }) {
         />
       </div>
 
-      <div className="flex items-center justify-center gap-3 px-4 py-4">
+      <div className="flex flex-wrap items-center justify-center gap-3 px-4 py-4">
         <ControlButton
           on={room.media.audio}
           disabled={!hasMic}
@@ -510,6 +536,15 @@ function Room({ info }: { info: ClassRoomInfo }) {
           onIcon={<MonitorUp className="h-5 w-5" />}
           offIcon={<MonitorX className="h-5 w-5" />}
           label={sharing ? "Stop sharing screen" : "Share screen"}
+        />
+        <BoardToggle
+          open={boardOpen}
+          unseen={board.unseen}
+          onClick={() => {
+            board.markSeen();
+            setBoardOpen((o) => !o);
+          }}
+          className="h-12 rounded-full px-4 text-sm"
         />
         <ControlButton
           on

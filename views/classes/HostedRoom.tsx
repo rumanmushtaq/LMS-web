@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from "re
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Loader2, PhoneOff, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   ClassRoomInfo,
   VideoJoin,
@@ -13,6 +14,8 @@ import {
   switchClassVideo,
 } from "@/services/classes";
 import { errorMessage, type HostedRoomProps } from "./hosted/types";
+import { useClassBoard } from "@/hooks/useClassBoard";
+import { BoardStage, BoardToggle, LiveBoardPanel } from "./board/LiveBoardPanel";
 // The services' call styles load with the room page: imported from the
 // lazily loaded call components, they never reached the page in development.
 import "@livekit/components-styles";
@@ -59,6 +62,9 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
   const [deviceProblem, setDeviceProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "end" | "switch">(null);
   const isTutor = info.role === "tutor";
+  // The board syncs over its own socket, so it works on every service.
+  const [boardOpen, setBoardOpen] = useState(false);
+  const board = useClassBoard({ classId: info.classId, open: boardOpen, enabled: phase === "in" });
   const switched = useRef(false);
   const connected = useRef(false);
   const onConnected = useCallback(() => {
@@ -160,6 +166,15 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="truncate text-sm font-semibold sm:text-base">{info.title}</h1>
         <div className="flex shrink-0 items-center gap-2">
+          <BoardToggle
+            open={boardOpen}
+            unseen={board.unseen}
+            onClick={() => {
+              board.markSeen();
+              setBoardOpen((o) => !o);
+            }}
+            className="rounded-full px-3 py-1.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5"
+          />
           {isTutor && (
             <>
               <button
@@ -193,13 +208,20 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
       {deviceProblem && (
         <p className="mx-4 mb-2 rounded-lg bg-amber-500/15 px-3 py-2 text-sm text-amber-100">{deviceProblem}</p>
       )}
-      <div className="min-h-0 flex-1">
-        {Call ? (
-          <Call join={join} name={isTutor ? info.tutor.name : "You"} isTutor={isTutor} onLeft={leave} onConnected={onConnected} onFailed={onFailed} onDeviceProblem={setDeviceProblem} />
-        ) : (
-          <p className="p-6 text-center text-white/70">This video service is not supported yet.</p>
-        )}
-      </div>
+      <BoardStage
+        open={boardOpen}
+        className={boardOpen ? "px-3 pb-3" : undefined}
+        board={<LiveBoardPanel board={board} onClose={() => setBoardOpen(false)} />}
+        video={
+          <div className={cn("min-h-0 flex-1", boardOpen && "overflow-hidden rounded-2xl")}>
+            {Call ? (
+              <Call join={join} name={isTutor ? info.tutor.name : "You"} isTutor={isTutor} onLeft={leave} onConnected={onConnected} onFailed={onFailed} onDeviceProblem={setDeviceProblem} />
+            ) : (
+              <p className="p-6 text-center text-white/70">This video service is not supported yet.</p>
+            )}
+          </div>
+        }
+      />
     </div>
   );
 }
