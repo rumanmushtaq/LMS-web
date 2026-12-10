@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getClassRoom, ClassRoomInfo, broadcastPathFor } from "@/services/classes";
 import HostedRoom from "./HostedRoom";
+import ShowOnTv from "./tv/ShowOnTv";
 import { useAuthStore } from "@/store/auth";
 import { useClassRoom, RoomPeer } from "@/hooks/useClassRoom";
 import { cn } from "@/lib/utils";
@@ -432,7 +433,8 @@ function Room({ info }: { info: ClassRoomInfo }) {
   }
 
   // ── In the class ──
-  const peers = room.peers;
+  // A TV someone connected only watches: it gets no tile.
+  const peers = room.peers.filter((p) => p.info.role !== "tv");
   const sharing = room.media.screen;
   return (
     // Full screen over the site header, footer and chat bubble, as a call
@@ -440,9 +442,10 @@ function Room({ info }: { info: ClassRoomInfo }) {
     <div className="fixed inset-0 z-[100] flex flex-col bg-neutral-950 text-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="truncate text-sm font-semibold sm:text-base">{info.title}</h1>
-        <span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs">
-          {timeLeft ?? "Time is up"}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <ShowOnTv classId={info.classId} provider="p2p" />
+          <span className="rounded-full bg-white/10 px-3 py-1 text-xs">{timeLeft ?? "Time is up"}</span>
+        </div>
       </div>
 
       <div

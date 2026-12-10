@@ -5,14 +5,15 @@ import DailyIframe from "@daily-co/daily-js";
 import { errorMessage, type HostedRoomProps } from "./types";
 
 /** Daily: its ready-made call frame, inside the room page. */
-export default function DailyRoomView({ join, onLeft, onConnected, onFailed }: HostedRoomProps<"daily">) {
+export default function DailyRoomView({ join, onLeft, onConnected, onFailed, viewOnly }: HostedRoomProps<"daily">) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!box.current) return;
     const frame = DailyIframe.createFrame(box.current, {
       iframeStyle: { width: "100%", height: "100%", border: "0" },
-      showLeaveButton: true,
+      // A TV's token cannot send; it leaves from the TV page instead.
+      showLeaveButton: !viewOnly,
       showFullscreenButton: true,
     });
     frame.on("joined-meeting", onConnected);
