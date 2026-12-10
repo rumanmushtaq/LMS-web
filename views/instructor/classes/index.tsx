@@ -12,8 +12,15 @@ import {
   Copy,
   Check,
   ClipboardList,
+  PenLine,
 } from "lucide-react";
-import { getClasses, ClassSession, ClassStatus, usesTwoWayRoom } from "@/services/classes";
+import {
+  getClasses,
+  ClassSession,
+  ClassStatus,
+  usesTwoWayRoom,
+  boardPathFor,
+} from "@/services/classes";
 import InstructorLayout from "../InstructorLayout";
 import CreateGroupClassModal from "./components/CreateGroupClassModal";
 import { toast } from "sonner";
@@ -186,6 +193,15 @@ const InstructorClasses: React.FC = () => {
                             ? "Class missed"
                             : "Awaiting approval"}
                     </div>
+                  )}
+
+                  {cls.boardSavedAt && (
+                    <Link
+                      href={boardPathFor(cls._id)}
+                      className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:bg-muted transition-colors"
+                    >
+                      <PenLine size={13} /> Class board
+                    </Link>
                   )}
                 </div>
               );
