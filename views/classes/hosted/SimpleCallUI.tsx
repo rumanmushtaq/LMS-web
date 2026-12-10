@@ -57,6 +57,7 @@ export function SimpleCallUI({
   onToggleCam,
   onLeave,
   status,
+  controls = true,
 }: {
   tiles: CallTile[];
   micOn: boolean;
@@ -65,6 +66,8 @@ export function SimpleCallUI({
   onToggleCam: () => void;
   onLeave: () => void;
   status?: ReactNode;
+  /** False on a TV, which only watches. */
+  controls?: boolean;
 }) {
   return (
     <div className="flex h-full flex-col">
@@ -79,32 +82,34 @@ export function SimpleCallUI({
         ))}
       </div>
       {status && <p className="py-2 text-center text-sm text-white/70">{status}</p>}
-      <div className="flex items-center justify-center gap-3 py-4">
-        <button
-          type="button"
-          onClick={onToggleMic}
-          aria-label={micOn ? "Turn microphone off" : "Turn microphone on"}
-          className={cn("flex h-12 w-12 items-center justify-center rounded-full", micOn ? "bg-white/15 hover:bg-white/25" : "bg-red-600")}
-        >
-          {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleCam}
-          aria-label={camOn ? "Turn camera off" : "Turn camera on"}
-          className={cn("flex h-12 w-12 items-center justify-center rounded-full", camOn ? "bg-white/15 hover:bg-white/25" : "bg-red-600")}
-        >
-          {camOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
-        </button>
-        <button
-          type="button"
-          onClick={onLeave}
-          aria-label="Leave the class room"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 hover:bg-red-700"
-        >
-          <LogOut className="h-5 w-5" />
-        </button>
-      </div>
+      {controls && (
+        <div className="flex items-center justify-center gap-3 py-4">
+          <button
+            type="button"
+            onClick={onToggleMic}
+            aria-label={micOn ? "Turn microphone off" : "Turn microphone on"}
+            className={cn("flex h-12 w-12 items-center justify-center rounded-full", micOn ? "bg-white/15 hover:bg-white/25" : "bg-red-600")}
+          >
+            {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleCam}
+            aria-label={camOn ? "Turn camera off" : "Turn camera on"}
+            className={cn("flex h-12 w-12 items-center justify-center rounded-full", camOn ? "bg-white/15 hover:bg-white/25" : "bg-red-600")}
+          >
+            {camOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            aria-label="Leave the class room"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 hover:bg-red-700"
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

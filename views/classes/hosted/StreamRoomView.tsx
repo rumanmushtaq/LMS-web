@@ -14,7 +14,7 @@ import {
 import { errorMessage, type HostedRoomProps } from "./types";
 
 /** Stream: one call per class, joined (and created on first join). */
-export default function StreamRoomView({ join, onLeft, onConnected, onFailed }: HostedRoomProps<"stream">) {
+export default function StreamRoomView({ join, onLeft, onConnected, onFailed, viewOnly }: HostedRoomProps<"stream">) {
   const [client, setClient] = useState<StreamVideoClient | null>(null);
   const [call, setCall] = useState<Call | null>(null);
 
@@ -22,8 +22,12 @@ export default function StreamRoomView({ join, onLeft, onConnected, onFailed }: 
     const c = new StreamVideoClient({ apiKey: join.apiKey, user: join.user, token: join.token });
     const room = c.call(join.callType, join.callId);
     let cancelled = false;
-    room
-      .join({ create: true })
+    // A TV only watches: camera and microphone stay off, and it never
+    // creates the call.
+    const ready = viewOnly
+      ? Promise.all([room.camera.disable(), room.microphone.disable()]).then(() => room.join({ create: false }))
+      : room.join({ create: true });
+    ready
       .then(() => {
         if (cancelled) return;
         setClient(c);
@@ -55,7 +59,7 @@ export default function StreamRoomView({ join, onLeft, onConnected, onFailed }: 
           <div className="min-h-0 flex-1">
             <SpeakerLayout />
           </div>
-          <CallControls onLeave={onLeft} />
+          {!viewOnly && <CallControls onLeave={onLeft} />}
         </StreamTheme>
       </StreamCall>
     </StreamVideo>

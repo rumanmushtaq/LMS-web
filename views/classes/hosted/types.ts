@@ -17,6 +17,11 @@ export interface HostedRoomProps<P extends VideoJoin["provider"]> {
    * in use by another app). The service itself works, so the class stays on it.
    */
   onDeviceProblem: (message: string) => void;
+  /**
+   * A paired TV (Watch on TV): join to watch and listen only. No camera,
+   * microphone or call controls; the class is shown big for a TV.
+   */
+  viewOnly?: boolean;
 }
 
 /** The message from an SDK or API error, or `fallback`. */
