@@ -14,6 +14,7 @@
   "dependencies": {
     "@100mslive/hms-video-store": "^0.15.4",
     "@daily-co/daily-js": "^0.95.0",
+    "@excalidraw/excalidraw": "0.18.1",
     "@fullcalendar/core": "^6.1.21",
     "@fullcalendar/daygrid": "^6.1.21",
     "@fullcalendar/react": "^6.1.21",
