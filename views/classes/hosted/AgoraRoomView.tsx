@@ -11,7 +11,7 @@ import { SimpleCallUI, type CallTile } from "./SimpleCallUI";
 import { errorMessage, type HostedRoomProps } from "./types";
 
 /** Agora: join the class channel, publish camera + mic, play everyone else. */
-export default function AgoraRoomView({ join, name, onLeft, onConnected, onFailed }: HostedRoomProps<"agora">) {
+export default function AgoraRoomView({ join, name, onLeft, onConnected, onFailed, viewOnly }: HostedRoomProps<"agora">) {
   const client = useRef<IAgoraRTCClient | null>(null);
   const local = useRef<{ mic?: IMicrophoneAudioTrack; cam?: ICameraVideoTrack }>({});
   const [remotes, setRemotes] = useState<IAgoraRTCRemoteUser[]>([]);
@@ -36,6 +36,13 @@ export default function AgoraRoomView({ join, name, onLeft, onConnected, onFaile
     (async () => {
       try {
         await c.join(join.appId, join.channel, join.token, join.uid);
+        if (viewOnly) {
+          // A TV only watches: no camera, no microphone.
+          if (cancelled) return;
+          setJoined(true);
+          onConnected();
+          return;
+        }
         // 720p like the other services; Agora's own default is only 480p.
         const [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks(undefined, {
           encoderConfig: "720p_1",
@@ -65,17 +72,19 @@ export default function AgoraRoomView({ join, name, onLeft, onConnected, onFaile
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const tiles: CallTile[] = [
-    {
-      id: "local",
-      name,
-      isLocal: true,
-      hasVideo: camOn && Boolean(local.current.cam),
-      attach: (box) => {
-        local.current.cam?.play(box);
-        return () => local.current.cam?.stop();
-      },
+  const localTile: CallTile = {
+    id: "local",
+    name,
+    isLocal: true,
+    hasVideo: camOn && Boolean(local.current.cam),
+    attach: (box) => {
+      local.current.cam?.play(box);
+      return () => local.current.cam?.stop();
     },
+  };
+  const tiles: CallTile[] = [
+    // A TV has no camera of its own to show.
+    ...(viewOnly ? [] : [localTile]),
     ...remotes.map((u) => ({
       id: String(u.uid),
       name: String(u.uid),
@@ -94,6 +103,7 @@ export default function AgoraRoomView({ join, name, onLeft, onConnected, onFaile
       micOn={micOn}
       camOn={camOn}
       status={!joined ? "Connecting…" : remotes.length === 0 ? "Waiting for others to join…" : undefined}
+      controls={!viewOnly}
       onToggleMic={() => {
         const next = !micOn;
         local.current.mic?.setEnabled(next);

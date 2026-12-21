@@ -8,7 +8,8 @@ export interface RoomPeerInfo {
   socketId: string;
   userId: string;
   name: string;
-  role: RoomRole;
+  /** "tv": someone's TV (Watch on TV). It only receives; show no tile for it. */
+  role: RoomRole | "tv";
 }
 
 export interface MediaState {
@@ -58,6 +59,8 @@ interface UseClassRoomArgs {
   iceServers: RTCIceServer[];
   /** Camera + mic (either may be missing); null joins to watch and listen. */
   localStream: MediaStream | null;
+  /** Joining as a paired TV: its view-only token instead of the login. */
+  tvToken?: string;
 }
 
 /**
@@ -76,7 +79,7 @@ interface UseClassRoomArgs {
  * socket is replaced whenever the access token refreshes (every 15 minutes),
  * and replacing it here would drop every video in the class.
  */
-export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomArgs) {
+export function useClassRoom({ classId, iceServers, localStream, tvToken }: UseClassRoomArgs) {
   const [status, setStatus] = useState<RoomStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [peers, setPeers] = useState<RoomPeer[]>([]);
@@ -255,7 +258,7 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
     const socket = io(SOCKET_URL, {
       // A function, so every reconnect sends the newest token rather than
       // the one this page started with.
-      auth: (cb) => cb({ token: useAuthStore.getState().accessToken }),
+      auth: (cb) => cb(tvToken ? { tvToken } : { token: useAuthStore.getState().accessToken }),
       transports: ["websocket"],
     });
     socketRef.current = socket;
@@ -284,6 +287,16 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
 
     socket.on("connect", enterRoom);
     socket.on("connect_error", async (err: Error) => {
+      if (tvToken) {
+        // A TV has no login to refresh: its token is over.
+        if (err.message.includes("Unauthorized")) {
+          setError("This TV is not connected any more. Enter a new code.");
+          setStatus("error");
+          socket.disconnect();
+          socketRef.current = null;
+        }
+        return;
+      }
       if (err.message.includes("jwt expired") || err.message.includes("Unauthorized")) {
         const result = await refreshSession();
         if (result.status === "expired") {
@@ -317,13 +330,21 @@ export function useClassRoom({ classId, iceServers, localStream }: UseClassRoomA
       socket.disconnect();
       socketRef.current = null;
     });
+    // This TV was disconnected from the phone, or its person left.
+    socket.on("classRoom:tv-ended", ({ message }: { message?: string }) => {
+      closeAll();
+      setError(message ?? "The TV was disconnected.");
+      setStatus("ended");
+      socket.disconnect();
+      socketRef.current = null;
+    });
     socket.on("classRoom:replaced", () => {
       closeAll();
       setStatus("replaced");
       socket.disconnect();
       socketRef.current = null;
     });
-  }, [announceMedia, classId, closeAll, closePeer, createPeer, onSignal, publish]);
+  }, [announceMedia, classId, closeAll, closePeer, createPeer, onSignal, publish, tvToken]);
 
   const leave = useCallback(() => {
     socketRef.current?.emit("classRoom:leave");

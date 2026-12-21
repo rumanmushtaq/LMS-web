@@ -11,6 +11,7 @@ import LiveQnAPanel from "@/components/live/LiveQnAPanel";
 import ClassCountdown from "@/components/live/ClassCountdown";
 import HlsPlayer from "@/components/live/HlsPlayer";
 import { useSelfPlayback } from "@/hooks/useSelfPlayback";
+import ShowOnTv from "@/views/classes/tv/ShowOnTv";
 
 export default function StudentLiveClassView({ classId }: { classId: string }) {
   const router = useRouter();
@@ -93,15 +94,20 @@ export default function StudentLiveClassView({ classId }: { classId: string }) {
           </button>
           <h1 className="text-xl font-bold text-foreground truncate">{info.title}</h1>
         </div>
-        {isLive ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-red-500">
-            <Radio className="w-3.5 h-3.5 animate-pulse" /> LIVE
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-muted-foreground bg-muted">
-            <Clock className="w-3.5 h-3.5" /> {hasEnded ? "Ended" : "Waiting to start"}
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {!hasEnded && (
+            <ShowOnTv classId={classId} className="bg-neutral-900 text-white hover:bg-neutral-800" />
+          )}
+          {isLive ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-white bg-red-500">
+              <Radio className="w-3.5 h-3.5 animate-pulse" /> LIVE
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-muted-foreground bg-muted">
+              <Clock className="w-3.5 h-3.5" /> {hasEnded ? "Ended" : "Waiting to start"}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Video + Chat grid */}

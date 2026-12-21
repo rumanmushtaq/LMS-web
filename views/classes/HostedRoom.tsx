@@ -14,6 +14,7 @@ import {
   switchClassVideo,
 } from "@/services/classes";
 import { errorMessage, type HostedRoomProps } from "./hosted/types";
+import ShowOnTv from "./tv/ShowOnTv";
 import { useClassBoard } from "@/hooks/useClassBoard";
 import { BoardStage, BoardToggle, LiveBoardPanel } from "./board/LiveBoardPanel";
 // The services' call styles load with the room page: imported from the
@@ -166,6 +167,7 @@ export default function HostedRoom({ info }: { info: ClassRoomInfo }) {
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <h1 className="truncate text-sm font-semibold sm:text-base">{info.title}</h1>
         <div className="flex shrink-0 items-center gap-2">
+          <ShowOnTv classId={info.classId} provider={join.provider} />
           <BoardToggle
             open={boardOpen}
             unseen={board.unseen}
